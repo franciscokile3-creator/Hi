@@ -1,0 +1,104 @@
+-- Forsaken Audio Auto-Block System (All-in-One)
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local player = Players.LocalPlayer
+
+-- Load Rayfield UI
+local Rayfield = loadstring(game:HttpGet("https://raw.githubusercontent.com/shlexware/Rayfield/main/source.lua"))()
+
+-- Audio IDs to block
+local autoBlockTriggerSounds = {
+	["102228729296384"] = true, ["140242176732868"] = true, ["112809109188560"] = true,
+	["136323728355613"] = true, ["115026634746636"] = true, ["84116622032112"] = true,
+	["108907358619313"] = true, ["127793641088496"] = true, ["86174610237192"] = true,
+	["95079963655241"] = true, ["101199185291628"] = true, ["119942598489800"] = true,
+	["84307400688050"] = true, ["113037804008732"] = true, ["105200830849301"] = true,
+	["75330693422988"] = true, ["82221759983649"] = true, ["81702359653578"] = true,
+	["108610718831698"] = true, ["112395455254818"] = true, ["109431876587852"] = true,
+	["109348678063422"] = true, ["85853080745515"] = true, ["12222216"] = true,
+	["105840448036441"] = true, ["114742322778642"] = true,
+}
+
+-- Config
+local audioBlockEnabled = false
+local detectionRange = 50
+local lastCheck = 0
+
+-- Rayfield UI Setup
+local Window = Rayfield:CreateWindow({
+	Name = "Forsaken Audio Control",
+	LoadingTitle = "Forsaken",
+	LoadingSubtitle = "Auto Block System",
+	ConfigurationSaving = {
+		Enabled = true,
+		FolderName = "ForsakenAudio",
+	},
+})
+
+local Tab = Window:CreateTab("Audio", 4483362458)
+
+Tab:CreateToggle({
+	Name = "Enable Audio Auto-Block",
+	CurrentValue = false,
+	Flag = "AudioBlockToggle",
+	Callback = function(state)
+		audioBlockEnabled = state
+	end,
+})
+
+Tab:CreateInput({
+	Name = "Detection Range (studs)",
+	PlaceholderText = "Enter a number like 50",
+	RemoveTextAfterFocusLost = false,
+	Callback = function(input)
+		local num = tonumber(input)
+		if num then
+			detectionRange = num
+		else
+			Rayfield:Notify({
+				Title = "Invalid Input",
+				Content = "Detection range must be a number.",
+				Duration = 4,
+				Image = 4483362458
+			})
+		end
+	end,
+})
+
+-- Core Logic
+local function isFromLocalPlayer(sound)
+	local char = player.Character
+	if not char then return false end
+	return sound:IsDescendantOf(char) or sound:IsDescendantOf(player:FindFirstChildOfClass("Tool"))
+end
+
+local function isInRange(sound)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root or not sound.Parent then return false end
+	local soundPos = sound.Parent:IsA("BasePart") and sound.Parent.Position or sound.Position
+	return (soundPos - root.Position).Magnitude <= detectionRange
+end
+
+local function isBlockedById(sound)
+	local soundId = sound.SoundId:match("%d+")
+	return autoBlockTriggerSounds[soundId] == true
+end
+
+local function muteSound(sound)
+	if not sound:IsA("Sound") then return end
+	if isFromLocalPlayer(sound) then return end
+	if isBlockedById(sound) and isInRange(sound) then
+		sound.Volume = 0
+	end
+end
+
+-- Real-Time Loop
+RunService.Heartbeat:Connect(function()
+	if not audioBlockEnabled then return end
+	if tick() - lastCheck >= 0.1 then
+		for _, descendant in pairs(workspace:GetDescendants()) do
+			muteSound(descendant)
+		end
+		lastCheck = tick()
+	end
+end)
